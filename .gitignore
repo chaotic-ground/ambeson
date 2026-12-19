@@ -1,0 +1,4 @@
+# Amethyst's dependency checkouts and build output.
+amethyst_modules/
+vendor/
+target/
