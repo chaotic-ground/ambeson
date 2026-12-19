@@ -1,4 +1,8 @@
-# No import: the repository has no ruleset yet, so the first apply creates it.
+import {
+  id = "ambeson:30011093"
+  to = github_repository_ruleset.default
+}
+
 resource "github_repository_ruleset" "default" {
   name        = "default"
   repository  = github_repository.this.name
