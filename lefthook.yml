@@ -1,0 +1,8 @@
+# Run `lefthook install` once after cloning to set up the git hooks.
+---
+pre-push:
+  commands:
+    amber-test-pure:
+      run: AMBESON_BACKEND=pure amber test .
+    amber-test-jq:
+      run: command -v jq >/dev/null || exit 0; AMBESON_BACKEND=jq amber test .

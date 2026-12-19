@@ -1,0 +1,46 @@
+---
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+# Cancel superseded runs; pushes to main are left to finish, keeping a result per merged commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+jobs:
+  amber:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [pure, jq]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The Amber version lives in amethyst.ini, where Amethyst and updatecli read it too.
+      - id: version
+        run: |
+          v=$(sed -n 's/^amber-version *= *//p' amethyst.ini)
+          test -n "$v"
+          echo "amber=$v" >> "$GITHUB_OUTPUT"
+
+      - uses: lens0021/setup-amber@8d238a8b042c54dc73f555fa5f25948311f5a126  # v2.3.0
+        with:
+          amber-version: ${{ steps.version.outputs.amber }}
+
+      - name: Check every Amber file compiles
+        run: git ls-files -z '*.ab' | xargs -0 -r -n1 amber check
+
+      - name: Run the tests
+        env:
+          AMBESON_BACKEND: ${{ matrix.backend }}
+        run: amber test .
