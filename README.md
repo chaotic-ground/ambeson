@@ -6,7 +6,6 @@ It reads values out of JSON text by path and builds JSON from Amber values.
 It uses [jq](https://jqlang.org) when it is installed, and a portable awk parser
 otherwise, with the same results either way.
 
-
 ## Usage
 
 Add it to your `amethyst.ini`:
