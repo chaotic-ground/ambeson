@@ -7,3 +7,7 @@ It uses [jq](https://jqlang.org) when jq 1.7 or later is installed, and a pure A
 otherwise, with the same results either way.
 
 Under construction. Nothing is usable yet.
+
+## License
+
+[MPL-2.0](LICENSE)
