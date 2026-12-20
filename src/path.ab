@@ -1,0 +1,132 @@
+import { split_chars, text_contains, join } from "std/text"
+import { json_string, has_control } from "./build.ab"
+
+const ident_chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+const digits = "0123456789"
+const hex_digits = "0123456789abcdefABCDEF"
+const simple_escapes = "\"\\/bfnrt"
+
+// Function calls in `while` conditions are evaluated only once, so the loops below use `loop`.
+// `chars` always ends with an empty sentinel, so `chars[i]` is safe up to the end.
+
+// Reads the JSON string literal that starts at `chars[start]`, quotes included.
+fun quoted_key(chars: [Text], start: Int): Text? {
+    let literal = "\""
+    let i = start + 1
+    loop {
+        const ch = chars[i]
+        if ch == "" {
+            fail 1
+        }
+        literal += ch
+        i += 1
+        if ch == "\"" {
+            break
+        }
+        if ch == "\\" {
+            const esc = chars[i]
+            literal += esc
+            i += 1
+            if esc == "u" {
+                for _ in 0..4 {
+                    if chars[i] == "" or not text_contains(hex_digits, chars[i]) {
+                        fail 1
+                    }
+                    literal += chars[i]
+                    i += 1
+                }
+            }
+            if esc != "u" and (esc == "" or not text_contains(simple_escapes, esc)) {
+                fail 1
+            }
+        }
+    }
+    if has_control(literal) {
+        fail 1
+    }
+    return literal
+}
+
+// Reads the array index that starts at `chars[start]`, without leading zeros.
+fun index(chars: [Text], start: Int): Text? {
+    let sign = ""
+    let i = start
+    if chars[i] == "-" {
+        sign = "-"
+        i += 1
+    }
+    let number = ""
+    loop {
+        if chars[i] == "" or not text_contains(digits, chars[i]) {
+            break
+        }
+        number += chars[i]
+        i += 1
+    }
+    if number == "" or (len(number) > 1 and chars[start + len(sign)] == "0") {
+        fail 1
+    }
+    if sign == "-" and number == "0" {
+        fail 1
+    }
+    return sign + number
+}
+
+/// Parses a jq-style `path` such as `.items[0].name` into a JSON array of keys and indexes.
+/// Fails on syntax the path grammar does not cover, such as `[]`, `..` or filters.
+pub fun json_path(path: Text): Text? {
+    if path == "." {
+        return "[]"
+    }
+    if path == "" {
+        fail 1
+    }
+    const chars = split_chars(path) + [""]
+    let segments = [Text]
+    let i = 0
+    loop {
+        const c = chars[i]
+        if c == "" {
+            break
+        }
+        if {
+            c == "." {
+                i += 1
+                if chars[i] == "[" {
+                    continue
+                }
+                let key = ""
+                loop {
+                    if chars[i] == "" or not text_contains(ident_chars, chars[i]) {
+                        break
+                    }
+                    key += chars[i]
+                    i += 1
+                }
+                if key == "" {
+                    fail 1
+                }
+                segments += [json_string(key)]
+            }
+            c == "[" {
+                i += 1
+                let segment = ""
+                if chars[i] == "\"" {
+                    segment = quoted_key(chars, i)?
+                } else {
+                    segment = index(chars, i)?
+                }
+                i += len(split_chars(segment))
+                if chars[i] != "]" {
+                    fail 1
+                }
+                i += 1
+                segments += [segment]
+            }
+            else {
+                fail 1
+            }
+        }
+    }
+    return "[" + join(segments, ",") + "]"
+}
