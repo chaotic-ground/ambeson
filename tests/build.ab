@@ -1,0 +1,33 @@
+import { assert_eq } from "std/test"
+import { json_string, json_array, json_object } from "../ambeson.ab"
+
+test "json_string quotes and escapes" {
+    assert_eq(json_string("plain"), "\"plain\"")?
+    assert_eq(json_string("a\\b\"c"), "\"a\\\\b\\\"c\"")?
+    assert_eq(json_string("line\nnext\ttab\rcr"), "\"line\\nnext\\ttab\\rcr\"")?
+    assert_eq(json_string(""), "\"\"")?
+    assert_eq(json_string("한글 $x"), "\"한글 $x\"")?
+}
+
+test "json_string escapes other control characters" {
+    const text = trust $ printf "x\\001y\\033z" $
+    assert_eq(json_string(text), "\"x\\u0001y\\u001bz\"")?
+}
+
+test "json_array joins JSON values" {
+    assert_eq(json_array([Text]), "[]")?
+    assert_eq(json_array(["1", "\"a\"", "null"]), "[1,\"a\",null]")?
+}
+
+test "json_object pairs keys with values" {
+    assert_eq(trust json_object([Text], [Text]), "\{}")?
+    assert_eq(trust json_object(["a", "b c"], ["1", "\"x\""]), "\{\"a\":1,\"b c\":\"x\"}")?
+}
+
+test "json_object fails on length mismatch" {
+    let failed_as_expected = false
+    json_object(["a"], [Text]) failed {
+        failed_as_expected = true
+    }
+    assert_eq(failed_as_expected, true)?
+}
