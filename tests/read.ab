@@ -1,0 +1,80 @@
+import { assert, assert_eq } from "std/test"
+import { json_valid, json_get, json_has, json_type } from "../ambeson.ab"
+
+const doc = "\{
+  \"name\": \"ambeson\",
+  \"tags\": [\"json\", \"amber\"],
+  \"owner\": \{\"login\": \"lens0021\", \"id\": 1e2},
+  \"empty\": null,
+  \"ok\": true,
+  \"dotted.key\": \{\"k\": [0, [1, 2]]}
+}"
+
+fun get(path: Text): Text {
+    return json_get(doc, path) failed {
+        return "<missing>"
+    }
+}
+
+test "json_valid accepts one JSON value" {
+    assert(json_valid(doc))?
+    assert(json_valid(" [1, \"a\", \{}] "))?
+    assert(json_valid("-0.5e-3"))?
+}
+
+test "json_valid rejects other text" {
+    for bad in ["", "[1,]", "\{\"a\":1,}", "1 2", "01", "'a'", "nul", "[1", "\"a", "\{1:2}", "\"\\x\"", "\"\\ud800\""] {
+        assert(not json_valid(bad))?
+    }
+}
+
+test "json_get returns compact JSON" {
+    assert_eq(get("."), "\{\"name\":\"ambeson\",\"tags\":[\"json\",\"amber\"],\"owner\":\{\"login\":\"lens0021\",\"id\":1E+2},\"empty\":null,\"ok\":true,\"dotted.key\":\{\"k\":[0,[1,2]]}}")?
+    assert_eq(get(".name"), "\"ambeson\"")?
+    assert_eq(get(".tags"), "[\"json\",\"amber\"]")?
+    assert_eq(get(".tags[1]"), "\"amber\"")?
+    assert_eq(get(".tags[-1]"), "\"amber\"")?
+    assert_eq(get(".tags[-2]"), "\"json\"")?
+    assert_eq(get(".owner.login"), "\"lens0021\"")?
+    assert_eq(get(".[\"dotted.key\"].k[1][0]"), "1")?
+    assert_eq(get(".[\"dotted.key\"].k[-1][-1]"), "2")?
+    assert_eq(get(".empty"), "null")?
+}
+
+test "json_get fails on missing values" {
+    for path in [".nope", ".tags[2]", ".tags[-3]", ".name.x", ".owner[0]", ".tags.x", "bad path"] {
+        assert_eq(get(path), "<missing>")?
+    }
+}
+
+test "json_get formats numbers and strings like jq" {
+    assert_eq(trust json_get("[1e2, 0.0000001, 123e-2, 12e5, 0.00, -0, 100e-2]", "."), "[1E+2,1E-7,1.23,1.2E+6,0.00,-0,1.00]")?
+    assert_eq(trust json_get("\"\\u00e9\\/\\b\\u0001\\ud83d\\ude00\"", "."), "\"é/\\b\\u0001😀\"")?
+}
+
+test "json_get keeps the last of duplicate keys" {
+    assert_eq(trust json_get("\{\"a\":1,\"b\":2,\"a\":3}", "."), "\{\"a\":3,\"b\":2}")?
+    assert_eq(trust json_get("\{\"a\":\{\"b\":1},\"a\":\{\"c\":2}}", ".a"), "\{\"c\":2}")?
+    assert(not json_has("\{\"a\":\{\"b\":1},\"a\":\{\"c\":2}}", ".a.b"))?
+}
+
+test "json_get matches quoted keys by value" {
+    assert_eq(trust json_get("\{\"é\":1, \"a\\\"b\":2}", ".[\"\\u00e9\"]"), "1")?
+    assert_eq(trust json_get("\{\"é\":1, \"a\\\"b\":2}", ".[\"a\\\"b\"]"), "2")?
+}
+
+test "json_has tells present values from missing ones" {
+    assert(json_has(doc, ".empty"))?
+    assert(json_has(doc, ".tags[0]"))?
+    assert(not json_has(doc, ".missing"))?
+    assert(not json_has("[1", "."))?
+}
+
+test "json_type names each type" {
+    assert_eq(trust json_type(doc, "."), "object")?
+    assert_eq(trust json_type(doc, ".tags"), "array")?
+    assert_eq(trust json_type(doc, ".name"), "string")?
+    assert_eq(trust json_type(doc, ".owner.id"), "number")?
+    assert_eq(trust json_type(doc, ".ok"), "bool")?
+    assert_eq(trust json_type(doc, ".empty"), "null")?
+}
