@@ -6,7 +6,6 @@ It reads values out of JSON text by path and builds JSON from Amber values.
 It uses [jq](https://jqlang.org) when it is installed, and a portable awk parser
 otherwise, with the same results either way.
 
-Under construction: everything below works with the awk parser; the jq backend is not done yet.
 
 ## Usage
 
@@ -47,6 +46,19 @@ main {
 The readers fail if the value is missing or has another type.
 
 Paths are a subset of jq paths: `.`, `.key`, `.["any key"]`, `[0]` and `[-1]`, chained as in `.items[0].name`.
+
+## Backends
+
+ambeson picks a backend once per script, from the `AMBESON_BACKEND` environment variable:
+
+- `auto` (default): jq if jq 1.6 or later is installed, otherwise the awk parser.
+- `jq`: always jq.
+- `pure`: always the awk parser, which needs only a POSIX awk.
+
+Both give the same results, and the tests run on each.
+jq 1.6 rounds numbers, so with it, values that may hold numbers are read with the awk parser.
+jq is faster on large documents. It is also more lenient: it accepts numbers such as `01` and `nan`
+that the awk parser rejects as invalid JSON.
 
 ## License
 

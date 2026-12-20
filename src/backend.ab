@@ -1,0 +1,39 @@
+import { pure_query } from "./pure.ab"
+import { jq_query } from "./jq.ab"
+
+let chosen = ""
+
+/// Returns the backend in use: `pure`, `jq` (1.7 or later) or `jq-1.6`, from `AMBESON_BACKEND`.
+/// With `auto` (the default) it picks jq if jq 1.6 or later is installed. It checks only once.
+pub fun backend(): Text {
+    if chosen != "" {
+        return chosen
+    }
+    const wanted = trust $ printf '%s' "\$\{AMBESON_BACKEND:-auto}" $
+    if wanted == "pure" {
+        chosen = "pure"
+        return chosen
+    }
+    const version = trust $ jq --version 2>/dev/null $
+    chosen = trust $ case "{version}" in jq-1.6*) echo jq-1.6;; jq-1.[0-5]|jq-1.[0-5].*|"") echo pure;; *) echo jq;; esac $
+    if wanted == "jq" and chosen == "pure" {
+        chosen = "jq"
+    }
+    return chosen
+}
+
+/// Runs a query in `mode` on the chosen backend; see src/pure.awk for the modes.
+pub fun query_segments(doc: Text, segments: Text, mode: Text): Text? {
+    const name = backend()
+    if {
+        name == "jq" {
+            return jq_query(doc, segments, mode, "1.7")?
+        }
+        name == "jq-1.6" {
+            return jq_query(doc, segments, mode, "1.6")?
+        }
+        else {
+            return pure_query(doc, segments, mode)?
+        }
+    }
+}

@@ -1,5 +1,6 @@
 import { assert, assert_eq } from "std/test"
 import { json_valid, json_get, json_has, json_type } from "../ambeson.ab"
+import { backend } from "../src/backend.ab"
 
 const doc = "\{
   \"name\": \"ambeson\",
@@ -23,8 +24,26 @@ test "json_valid accepts one JSON value" {
 }
 
 test "json_valid rejects other text" {
-    for bad in ["", "[1,]", "\{\"a\":1,}", "1 2", "01", "'a'", "nul", "[1", "\"a", "\{1:2}", "\"\\x\"", "\"\\ud800\""] {
+    for bad in ["", "[1,]", "\{\"a\":1,}", "1 2", "'a'", "nul", "[1", "\"a", "\{1:2}", "\"\\x\"", "\"\\ud800\""] {
         assert(not json_valid(bad))?
+    }
+}
+
+test "the pure backend rejects what jq lets through" {
+    if backend() == "pure" {
+        for bad in ["01", "-01", ".5", "1.", "+1", "nan", "NaN", "[Infinity]"] {
+            assert(not json_valid(bad))?
+        }
+    }
+}
+
+test "AMBESON_BACKEND picks the backend" {
+    const wanted = trust $ printf '%s' "\$\{AMBESON_BACKEND:-auto}" $
+    if wanted == "pure" {
+        assert_eq(backend(), "pure")?
+    }
+    if wanted == "jq" {
+        assert(backend() == "jq" or backend() == "jq-1.6")?
     }
 }
 

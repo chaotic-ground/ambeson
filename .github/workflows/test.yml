@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        backend: [pure, jq]
+        backend: [pure, jq, jq-1.6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -43,10 +43,22 @@ jobs:
       - name: Check every Amber file compiles
         run: git ls-files -z '*.ab' | xargs -0 -r -n1 amber check
 
+      # jq 1.6 rounds numbers, so ambeson reads them with the awk parser there; this checks that path.
+      - name: Install jq 1.6
+        if: matrix.backend == 'jq-1.6'
+        run: |
+          mkdir -p "$RUNNER_TEMP/jq"
+          curl -fsSL -o "$RUNNER_TEMP/jq/jq" https://github.com/jqlang/jq/releases/download/jq-1.6/jq-linux64
+          echo "af986793a515d500ab2d35f8d2aecd656e764504b789b66d7e1a0b727a124c44  $RUNNER_TEMP/jq/jq" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/jq/jq"
+          echo "$RUNNER_TEMP/jq" >> "$GITHUB_PATH"
+
       - name: Run the tests
         env:
-          AMBESON_BACKEND: ${{ matrix.backend }}
-        run: amber test .
+          AMBESON_BACKEND: ${{ matrix.backend == 'pure' && 'pure' || 'jq' }}
+        run: |
+          jq --version
+          amber test .
 
       # The pure backend runs on whatever awk is installed, so try the common ones too.
       - name: Run the tests with gawk and BusyBox awk
