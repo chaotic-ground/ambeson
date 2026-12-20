@@ -1,0 +1,50 @@
+import { starts_with } from "std/text"
+import { json_path } from "./path.ab"
+import { pure_get } from "./pure.ab"
+
+/// Tells whether `doc` is a single valid JSON value.
+pub fun json_valid(doc: Text): Bool {
+    pure_get(doc, "[]") failed {
+        return false
+    }
+    return true
+}
+
+/// Returns the value at `path` in `doc` as compact JSON, with strings still quoted.
+pub fun json_get(doc: Text, path: Text): Text? {
+    const segments = json_path(path)?
+    return pure_get(doc, segments)?
+}
+
+/// Tells whether `doc` has a value, `null` included, at `path`.
+pub fun json_has(doc: Text, path: Text): Bool {
+    json_get(doc, path) failed {
+        return false
+    }
+    return true
+}
+
+/// Returns the type of the value at `path`: object, array, string, number, bool or null.
+pub fun json_type(doc: Text, path: Text): Text? {
+    const value = json_get(doc, path)?
+    if {
+        starts_with(value, "\{") {
+            return "object"
+        }
+        starts_with(value, "[") {
+            return "array"
+        }
+        starts_with(value, "\"") {
+            return "string"
+        }
+        value == "true" or value == "false" {
+            return "bool"
+        }
+        value == "null" {
+            return "null"
+        }
+        else {
+            return "number"
+        }
+    }
+}
