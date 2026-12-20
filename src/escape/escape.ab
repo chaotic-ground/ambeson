@@ -1,0 +1,25 @@
+import { replace } from "std/text"
+
+// Escapes the remaining control characters as \u00XX, one character at a time.
+fun escape_controls(text: Text): Text {
+    return trust $ s="{text}"; out=""; while [ -n "\$s" ]; do c="\$\{s%"\$\{s#?}"}"; s="\$\{s#?}"; case "\$c" in \$'\\b') c='\\b';; \$'\\f') c='\\f';; [[:cntrl:]]) c=\$(printf '\\\\u%04x' "'\$c");; esac; out="\$out\$c"; done; printf '%s' "\$out" $
+}
+
+/// Tells whether `text` contains a control character.
+pub fun has_control(text: Text): Bool {
+    trust $ case "{text}" in *[[:cntrl:]]*) true;; *) false;; esac $
+    return status() == 0
+}
+
+/// Returns `text` as a JSON string literal, quotes included.
+pub fun json_string(text: Text): Text {
+    let out = replace(text, "\\", "\\\\")
+    out = replace(out, "\"", "\\\"")
+    out = replace(out, "\n", "\\n")
+    out = replace(out, "\t", "\\t")
+    out = replace(out, "\r", "\\r")
+    if has_control(out) {
+        out = escape_controls(out)
+    }
+    return "\"{out}\""
+}

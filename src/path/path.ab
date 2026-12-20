@@ -1,5 +1,5 @@
 import { split_chars, text_contains, join } from "std/text"
-import { json_string, has_control } from "./build.ab"
+import { json_string, has_control } from "../escape/escape.ab"
 
 const ident_chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
 const digits = "0123456789"
