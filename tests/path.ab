@@ -1,5 +1,5 @@
 import { assert, assert_eq } from "std/test"
-import { json_path } from "../src/path.ab"
+import { json_path } from "../src/path/path.ab"
 
 fun rejects(path: Text): Bool {
     json_path(path) failed {

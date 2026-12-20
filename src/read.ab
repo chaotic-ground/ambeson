@@ -1,5 +1,5 @@
 import { starts_with, slice, split_lines, text_contains, parse_int, parse_num } from "std/text"
-import { json_path } from "./path.ab"
+import { json_path } from "./path/path.ab"
 import { query_segments } from "./backend.ab"
 
 fun query(doc: Text, path: Text, mode: Text): Text? {

@@ -59,6 +59,15 @@ jq 1.6 rounds numbers, so with it, values that may hold numbers are read with th
 jq is faster on large documents. It is also more lenient: it accepts numbers such as `01` and `nan`
 that the awk parser rejects as invalid JSON.
 
+## Layout
+
+The code is in three layers, each importing only from the ones before it,
+so the lower two can later become packages of their own:
+
+1. `src/escape/`: JSON string escaping (`json_string`).
+2. `src/path/`: the jq-style path parser.
+3. The rest of `src/`: builders, readers and the awk and jq backends.
+
 ## License
 
 [MPL-2.0](LICENSE)

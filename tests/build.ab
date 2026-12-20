@@ -1,6 +1,6 @@
 import { assert, assert_eq } from "std/test"
 import { json_string, json_array, json_object } from "../ambeson.ab"
-import { has_control } from "../src/build.ab"
+import { has_control } from "../src/escape/escape.ab"
 
 test "json_string quotes and escapes" {
     assert_eq(json_string("plain"), "\"plain\"")?
