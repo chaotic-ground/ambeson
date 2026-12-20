@@ -1,7 +1,7 @@
 import { pure_awk } from "./pure_awk.ab"
 
-/// Returns the value at `segments` (a JSON array from `json_path`) in `doc`, as compact JSON.
-/// Fails with status 1 if the value is missing and 2 if `doc` is not valid JSON.
-pub fun pure_get(doc: Text, segments: Text): Text? {
-    return $ printf '%s' "{doc}" | AMBESON_PATH="{segments}" LC_ALL=C awk "{pure_awk}" $?
+/// Runs src/pure.awk in `mode` (get, text, num, keys, items or len) on the value at `segments`.
+/// Fails with status 1 if the value is missing, 2 if `doc` is invalid, 4 if the type does not fit.
+pub fun pure_query(doc: Text, segments: Text, mode: Text): Text? {
+    return $ printf '%s' "{doc}" | AMBESON_PATH="{segments}" LC_ALL=C awk -v mode="{mode}" "{pure_awk}" $?
 }

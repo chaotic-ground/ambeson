@@ -6,7 +6,7 @@ It reads values out of JSON text by path and builds JSON from Amber values.
 It uses [jq](https://jqlang.org) when it is installed, and a portable awk parser
 otherwise, with the same results either way.
 
-Under construction: building JSON and the basic readers work so far, with the awk parser only.
+Under construction: everything below works with the awk parser; the jq backend is not done yet.
 
 ## Usage
 
@@ -36,6 +36,15 @@ main {
 | `json_get(doc, path)` | The value at `path` as compact JSON, formatted as `jq -c` does; fails if missing |
 | `json_has(doc, path)` | Whether `doc` has a value, `null` included, at `path` |
 | `json_type(doc, path)` | `object`, `array`, `string`, `number`, `bool` or `null`; fails if missing |
+| `json_get_text(doc, path)` | The string at `path` with escapes decoded |
+| `json_get_int(doc, path)` | The whole number at `path` as an `Int` |
+| `json_get_num(doc, path)` | The number at `path` as a `Num` |
+| `json_get_bool(doc, path)` | The boolean at `path` |
+| `json_keys(doc, path)` | The keys of the object at `path`, in document order |
+| `json_items(doc, path)` | The items of the array at `path`, each as compact JSON |
+| `json_len(doc, path)` | The length of the array, or the number of keys of the object, at `path` |
+
+The readers fail if the value is missing or has another type.
 
 Paths are a subset of jq paths: `.`, `.key`, `.["any key"]`, `[0]` and `[-1]`, chained as in `.items[0].name`.
 

@@ -1,0 +1,90 @@
+import { assert, assert_eq } from "std/test"
+import { json_get_text, json_get_int, json_get_num, json_get_bool } from "../ambeson.ab"
+import { json_keys, json_items, json_len } from "../ambeson.ab"
+
+const doc = "\{
+  \"name\": \"ambe\\u0073on\",
+  \"multi\": \"line\\n\\ttab \\\"quoted\\\" \\\\ é\\n\\n\",
+  \"empty\": \"\",
+  \"count\": 42, \"neg\": -7, \"big\": 1.5e3, \"pi\": 3.14, \"tiny\": 1e-3,
+  \"yes\": true, \"no\": false, \"nothing\": null,
+  \"list\": [1, \"two\", [3], \{\"four\": 4}],
+  \"obj\": \{\"b\": 1, \"a\": 2, \"\": 3, \"x\\ny\": 4, \"한\": 5, \"b\": 6}
+}"
+
+fun fails_text(path: Text): Bool {
+    json_get_text(doc, path) failed {
+        return true
+    }
+    return false
+}
+
+test "json_get_text decodes strings" {
+    assert_eq(trust json_get_text(doc, ".name"), "ambeson")?
+    assert_eq(trust json_get_text(doc, ".multi"), "line\n\ttab \"quoted\" \\ é\n\n")?
+    assert_eq(trust json_get_text(doc, ".empty"), "")?
+    assert_eq(trust json_get_text(doc, ".list[1]"), "two")?
+}
+
+test "json_get_text fails on other types" {
+    for path in [".count", ".yes", ".nothing", ".list", ".obj", ".missing"] {
+        assert(fails_text(path))?
+    }
+}
+
+test "json_get_int reads whole numbers" {
+    assert_eq(trust json_get_int(doc, ".count"), 42)?
+    assert_eq(trust json_get_int(doc, ".neg"), -7)?
+    assert_eq(trust json_get_int(doc, ".big"), 1500)?
+    let failed_as_expected = false
+    json_get_int(doc, ".pi") failed {
+        failed_as_expected = true
+    }
+    assert(failed_as_expected)?
+}
+
+test "json_get_num reads any number" {
+    assert_eq(trust json_get_num(doc, ".pi"), 3.14)?
+    assert_eq(trust json_get_num(doc, ".tiny"), 0.001)?
+    assert_eq(trust json_get_num(doc, ".count"), 42)?
+    let failed_as_expected = false
+    json_get_num(doc, ".name") failed {
+        failed_as_expected = true
+    }
+    assert(failed_as_expected)?
+}
+
+test "json_get_bool reads booleans" {
+    assert(trust json_get_bool(doc, ".yes"))?
+    assert(not trust json_get_bool(doc, ".no"))?
+    let failed_as_expected = false
+    json_get_bool(doc, ".nothing") failed {
+        failed_as_expected = true
+    }
+    assert(failed_as_expected)?
+}
+
+test "json_keys lists keys in document order" {
+    assert_eq(trust json_keys(doc, ".obj"), ["b", "a", "", "x\ny", "한"])?
+    const one = trust json_keys(doc, ".list[3]")
+    assert_eq(one, ["four"])?
+    const none = trust json_keys("\{}", ".")
+    assert_eq(len(none), 0)?
+}
+
+test "json_items lists array items as JSON" {
+    assert_eq(trust json_items(doc, ".list"), ["1", "\"two\"", "[3]", "\{\"four\":4}"])?
+    const none = trust json_items("[]", ".")
+    assert_eq(len(none), 0)?
+}
+
+test "json_len counts items and keys" {
+    assert_eq(trust json_len(doc, ".list"), 4)?
+    assert_eq(trust json_len(doc, ".obj"), 5)?
+    assert_eq(trust json_len("[]", "."), 0)?
+    let failed_as_expected = false
+    json_len(doc, ".name") failed {
+        failed_as_expected = true
+    }
+    assert(failed_as_expected)?
+}

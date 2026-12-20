@@ -1,10 +1,15 @@
-import { starts_with } from "std/text"
+import { starts_with, slice, split_lines, text_contains, parse_int, parse_num } from "std/text"
 import { json_path } from "./path.ab"
-import { pure_get } from "./pure.ab"
+import { pure_query } from "./pure.ab"
+
+fun query(doc: Text, path: Text, mode: Text): Text? {
+    const segments = json_path(path)?
+    return pure_query(doc, segments, mode)?
+}
 
 /// Tells whether `doc` is a single valid JSON value.
 pub fun json_valid(doc: Text): Bool {
-    pure_get(doc, "[]") failed {
+    pure_query(doc, "[]", "get") failed {
         return false
     }
     return true
@@ -12,8 +17,7 @@ pub fun json_valid(doc: Text): Bool {
 
 /// Returns the value at `path` in `doc` as compact JSON, with strings still quoted.
 pub fun json_get(doc: Text, path: Text): Text? {
-    const segments = json_path(path)?
-    return pure_get(doc, segments)?
+    return query(doc, path, "get")?
 }
 
 /// Tells whether `doc` has a value, `null` included, at `path`.
@@ -47,4 +51,70 @@ pub fun json_type(doc: Text, path: Text): Text? {
             return "number"
         }
     }
+}
+
+/// Returns the string at `path` with its escapes decoded. Fails if it is not a string.
+pub fun json_get_text(doc: Text, path: Text): Text? {
+    const out = query(doc, path, "text")?
+    if out == "." {
+        return ""
+    }
+    return slice(out, 0, len(out) - 1)
+}
+
+/// Returns the number at `path` as an `Int`. Fails if it is not a whole number.
+pub fun json_get_int(doc: Text, path: Text): Int? {
+    const out = query(doc, path, "num")?
+    return parse_int(out)?
+}
+
+/// Returns the number at `path` as a `Num`. Fails if it is not a number.
+pub fun json_get_num(doc: Text, path: Text): Num? {
+    const out = query(doc, path, "num")?
+    return parse_num(out)?
+}
+
+/// Returns the boolean at `path`. Fails if it is not `true` or `false`.
+pub fun json_get_bool(doc: Text, path: Text): Bool? {
+    const value = query(doc, path, "get")?
+    if {
+        value == "true" {
+            return true
+        }
+        value == "false" {
+            return false
+        }
+        else {
+            fail 4
+        }
+    }
+}
+
+/// Returns the keys of the object at `path` in document order.
+pub fun json_keys(doc: Text, path: Text): [Text]? {
+    let keys = [Text]
+    for literal in split_lines(query(doc, path, "keys")?) {
+        if {
+            literal == "\"\"" {
+                keys += [""]
+            }
+            text_contains(literal, "\\") {
+                keys += [json_get_text(literal, ".")?]
+            }
+            else {
+                keys += [slice(literal, 1, len(literal) - 2)]
+            }
+        }
+    }
+    return keys
+}
+
+/// Returns each item of the array at `path` as compact JSON.
+pub fun json_items(doc: Text, path: Text): [Text]? {
+    return split_lines(query(doc, path, "items")?)
+}
+
+/// Returns the length of the array, or the number of keys of the object, at `path`.
+pub fun json_len(doc: Text, path: Text): Int? {
+    return parse_int(query(doc, path, "len")?)?
 }

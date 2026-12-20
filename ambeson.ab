@@ -1,2 +1,4 @@
 pub import { json_string, json_array, json_object } from "./src/build.ab"
 pub import { json_valid, json_get, json_has, json_type } from "./src/read.ab"
+pub import { json_get_text, json_get_int, json_get_num, json_get_bool } from "./src/read.ab"
+pub import { json_keys, json_items, json_len } from "./src/read.ab"
