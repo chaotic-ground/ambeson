@@ -3,9 +3,11 @@
 BEGIN {
     for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i
     hex = "0123456789abcdef"
+    # Valid JSON never holds a raw U+0001, so the whole input is one record.
+    RS = sprintf("%c", 1)
 }
 
-{ doc = doc sep $0; sep = "\n" }
+{ doc = doc sep $0; sep = RS }
 
 function bad_json() { exit 2 }
 
@@ -45,7 +47,8 @@ function encode(cp) {
     return sprintf("%c%c%c%c", 240 + int(cp / 262144), 128 + int(cp / 4096) % 64, 128 + int(cp / 64) % 64, 128 + cp % 64)
 }
 
-function parse_string(    out, c, o, cp, lo) {
+# Reads a string literal; with `b` set, returns it re-encoded the way jq writes it.
+function parse_string(b,    out, c, o, cp, lo, piece) {
     pos++
     out = ""
     while (1) {
@@ -54,19 +57,19 @@ function parse_string(    out, c, o, cp, lo) {
         o = ord[c]
         if (c == "\"") {
             pos++
-            return "\"" out "\""
+            return b ? "\"" out "\"" : ""
         }
         if (c == "\\") {
             c = substr(s, pos + 1, 1)
             pos += 2
-            if (c == "\"") out = out "\\\""
-            else if (c == "\\") out = out "\\\\"
-            else if (c == "/") out = out "/"
-            else if (c == "b") out = out "\\b"
-            else if (c == "f") out = out "\\f"
-            else if (c == "n") out = out "\\n"
-            else if (c == "r") out = out "\\r"
-            else if (c == "t") out = out "\\t"
+            if (c == "\"") piece = "\\\""
+            else if (c == "\\") piece = "\\\\"
+            else if (c == "/") piece = "/"
+            else if (c == "b") piece = "\\b"
+            else if (c == "f") piece = "\\f"
+            else if (c == "n") piece = "\\n"
+            else if (c == "r") piece = "\\r"
+            else if (c == "t") piece = "\\t"
             else if (c == "u") {
                 cp = hex4()
                 if (cp >= 55296 && cp <= 56319) {
@@ -76,19 +79,19 @@ function parse_string(    out, c, o, cp, lo) {
                     if (lo < 56320 || lo > 57343) bad_json()
                     cp = 65536 + (cp - 55296) * 1024 + (lo - 56320)
                 } else if (cp >= 56320 && cp <= 57343) cp = 65533
-                out = out encode(cp)
+                piece = b ? encode(cp) : ""
             } else bad_json()
+            if (b) out = out piece
             continue
         }
         if (o < 32) bad_json()
-        if (o == 127) out = out "\\u007f"
-        else out = out c
+        if (b) out = out (o == 127 ? "\\u007f" : c)
         pos++
     }
 }
 
 # Formats a number like decNumber's to-scientific-string, as jq 1.7 does.
-function parse_number(    lit, c, sign, ip, fp, e, coef, ex, adj, p, i) {
+function parse_number(b,    lit, c, sign, ip, fp, e, coef, ex, adj, p, i) {
     lit = ""
     while (pos <= n) {
         c = substr(s, pos, 1)
@@ -97,6 +100,7 @@ function parse_number(    lit, c, sign, ip, fp, e, coef, ex, adj, p, i) {
         pos++
     }
     if (lit !~ /^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?$/) bad_json()
+    if (!b) return ""
     sign = ""
     if (substr(lit, 1, 1) == "-") { sign = "-"; lit = substr(lit, 2) }
     e = 0
@@ -129,8 +133,9 @@ function literal(word) {
     return word
 }
 
-# Returns the value at pos in compact form. `matching` means the path so far equals target[1..depth].
-function parse_value(depth, matching,    c, k, v, cm, cnt, out, keys, vals, at, want, starts, save, i) {
+# Parses the value at pos; `matching` means the path so far equals target[1..depth].
+# With `build` set, also returns the value in compact form; otherwise only checks it.
+function parse_value(depth, matching, build,    c, k, v, cm, cnt, out, keys, vals, at, want, starts, save, i) {
     ws()
     c = substr(s, pos, 1)
     if (c == "{") {
@@ -141,22 +146,23 @@ function parse_value(depth, matching,    c, k, v, cm, cnt, out, keys, vals, at, 
         while (1) {
             ws()
             if (substr(s, pos, 1) != "\"") bad_json()
-            k = parse_string()
+            k = parse_string(build || (matching && depth < tlen))
             ws()
             if (substr(s, pos, 1) != ":") bad_json()
             pos++
             cm = matching && depth < tlen && target[depth + 1] == k
             if (cm && depth + 1 < tlen) found = 0
-            v = parse_value(depth + 1, cm)
+            v = parse_value(depth + 1, cm, build || (cm && depth + 1 == tlen))
             if (cm && depth + 1 == tlen) { found = 1; result = v }
-            if (k in at) vals[at[k]] = v
-            else { cnt++; keys[cnt] = k; vals[cnt] = v; at[k] = cnt }
+            if (build && k in at) vals[at[k]] = v
+            else if (build) { cnt++; keys[cnt] = k; vals[cnt] = v; at[k] = cnt }
             ws()
             c = substr(s, pos, 1)
             pos++
             if (c == "}") break
             if (c != ",") bad_json()
         }
+        if (!build) return ""
         out = ""
         for (i = 1; i <= cnt; i++) out = out (i > 1 ? "," : "") keys[i] ":" vals[i]
         return "{" out "}"
@@ -173,9 +179,9 @@ function parse_value(depth, matching,    c, k, v, cm, cnt, out, keys, vals, at, 
             ws()
             starts[cnt] = pos
             cm = want != "" && want == cnt
-            v = parse_value(depth + 1, cm)
+            v = parse_value(depth + 1, cm, build || (cm && depth + 1 == tlen))
             if (cm && depth + 1 == tlen) { found = 1; result = v }
-            out = out (cnt ? "," : "") v
+            if (build) out = out (cnt ? "," : "") v
             cnt++
             ws()
             c = substr(s, pos, 1)
@@ -186,17 +192,17 @@ function parse_value(depth, matching,    c, k, v, cm, cnt, out, keys, vals, at, 
         if (want != "" && want < 0 && cnt + want >= 0) {
             save = pos
             pos = starts[cnt + want]
-            v = parse_value(depth + 1, 1)
+            v = parse_value(depth + 1, 1, build || depth + 1 == tlen)
             if (depth + 1 == tlen) { found = 1; result = v }
             pos = save
         }
-        return "[" out "]"
+        return build ? "[" out "]" : ""
     }
-    if (c == "\"") return parse_string()
+    if (c == "\"") return parse_string(build)
     if (c == "t") return literal("true")
     if (c == "f") return literal("false")
     if (c == "n") return literal("null")
-    if (c == "-" || index("0123456789", c)) return parse_number()
+    if (c == "-" || index("0123456789", c)) return parse_number(build)
     bad_json()
 }
 
@@ -254,10 +260,10 @@ function members(    c, v, cnt) {
     if (substr(s, pos, 1) == "}" || substr(s, pos, 1) == "]") return 0
     while (1) {
         if (c == "{") {
-            v = parse_string()
+            v = parse_string(1)
             pos++
-            parse_value(1, 0)
-        } else v = parse_value(1, 0)
+            parse_value(1, 0, 0)
+        } else v = parse_value(1, 0, mode == "items")
         if (mode != "len") print v
         cnt++
         if (substr(s, pos, 1) != ",") return cnt
@@ -273,7 +279,7 @@ END {
     ws()
     if (substr(s, pos, 1) == "]") pos++
     else while (1) {
-        target[++tlen] = parse_value(0, 0)
+        target[++tlen] = parse_value(0, 0, 1)
         ws()
         c = substr(s, pos, 1)
         pos++
@@ -281,7 +287,7 @@ END {
         if (c != ",") exit 3
     }
     s = doc; n = length(s); pos = 1; found = (tlen == 0)
-    v = parse_value(0, 1)
+    v = parse_value(0, 1, tlen == 0)
     ws()
     if (pos <= n) bad_json()
     if (tlen == 0) result = v
