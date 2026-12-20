@@ -1,5 +1,5 @@
 # Finds the value at ENVIRON["AMBESON_PATH"] (a JSON array of segments) in the JSON on stdin.
-# Prints it as compact JSON in the form jq 1.7 prints; exits 1 if missing, 2 if invalid.
+# Exits 1 if it is missing, 2 if the JSON is invalid, 4 if `mode` does not fit its type.
 BEGIN {
     for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i
     hex = "0123456789abcdef"
@@ -200,6 +200,71 @@ function parse_value(depth, matching,    c, k, v, cm, cnt, out, keys, vals, at, 
     bad_json()
 }
 
+# Decodes a string literal from parse_string, followed by "." so trailing newlines survive.
+function decode(lit,    out, i, c, l) {
+    out = ""
+    l = length(lit) - 1
+    for (i = 2; i < l + 1; i++) {
+        c = substr(lit, i, 1)
+        if (c == "\\") {
+            i++
+            c = substr(lit, i, 1)
+            if (c == "b") c = sprintf("%c", 8)
+            else if (c == "f") c = sprintf("%c", 12)
+            else if (c == "n") c = "\n"
+            else if (c == "r") c = "\r"
+            else if (c == "t") c = "\t"
+            else if (c == "u") {
+                pos = 1; s = substr(lit, i + 1, 4); i += 4
+                c = hex4()
+                c = c ? sprintf("%c", c) : ""
+            }
+        }
+        out = out c
+    }
+    return out "."
+}
+
+# Writes a number from parse_number without an exponent.
+function plain(num,    sign, p, digits, at, out, i) {
+    p = index(num, "E")
+    if (!p) return num
+    sign = ""
+    if (substr(num, 1, 1) == "-") { sign = "-"; num = substr(num, 2); p-- }
+    digits = substr(num, 1, p - 1)
+    sub(/\./, "", digits)
+    at = 1 + substr(num, p + 1)
+    if (digits ~ /^0+$/) return "0"
+    if (at >= length(digits)) {
+        out = digits
+        for (i = length(digits); i < at; i++) out = out "0"
+        return sign out
+    }
+    if (at > 0) return sign substr(digits, 1, at) "." substr(digits, at + 1)
+    out = "0."
+    for (i = at; i < 0; i++) out = out "0"
+    return sign out digits
+}
+
+# Prints the keys (as string literals) or the items of the container in `s`, one per line.
+function members(    c, v, cnt) {
+    pos = 1; n = length(s); cnt = 0
+    c = substr(s, 1, 1)
+    pos++
+    if (substr(s, pos, 1) == "}" || substr(s, pos, 1) == "]") return 0
+    while (1) {
+        if (c == "{") {
+            v = parse_string()
+            pos++
+            parse_value(1, 0)
+        } else v = parse_value(1, 0)
+        if (mode != "len") print v
+        cnt++
+        if (substr(s, pos, 1) != ",") return cnt
+        pos++
+    }
+}
+
 END {
     s = ENVIRON["AMBESON_PATH"]; n = length(s); pos = 1; tlen = 0
     ws()
@@ -221,5 +286,20 @@ END {
     if (pos <= n) bad_json()
     if (tlen == 0) result = v
     if (!found) exit 1
-    printf "%s", result
+    c = substr(result, 1, 1)
+    if (mode == "" || mode == "get") printf "%s", result
+    else if (mode == "text") {
+        if (c != "\"") exit 4
+        printf "%s", decode(result)
+    } else if (mode == "num") {
+        if (c != "-" && index("0123456789", c) == 0) exit 4
+        printf "%s", plain(result)
+    } else if (mode == "keys" || mode == "items" || mode == "len") {
+        if (mode == "keys" && c != "{") exit 4
+        if (mode == "items" && c != "[") exit 4
+        if (mode == "len" && c != "{" && c != "[") exit 4
+        s = result
+        v = members()
+        if (mode == "len") printf "%d", v
+    } else exit 3
 }
