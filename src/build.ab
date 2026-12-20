@@ -2,7 +2,7 @@ import { replace, join } from "std/text"
 
 // Escapes the remaining control characters as \u00XX, one character at a time.
 fun escape_controls(text: Text): Text {
-    return trust $ s="{text}"; out=""; while [ -n "\$s" ]; do c="\$\{s%"\$\{s#?}"}"; s="\$\{s#?}"; case "\$c" in [[:cntrl:]]) c=\$(printf '\\\\u%04x' "'\$c");; esac; out="\$out\$c"; done; printf '%s' "\$out" $
+    return trust $ s="{text}"; out=""; while [ -n "\$s" ]; do c="\$\{s%"\$\{s#?}"}"; s="\$\{s#?}"; case "\$c" in \$'\\b') c='\\b';; \$'\\f') c='\\f';; [[:cntrl:]]) c=\$(printf '\\\\u%04x' "'\$c");; esac; out="\$out\$c"; done; printf '%s' "\$out" $
 }
 
 /// Tells whether `text` contains a control character.
