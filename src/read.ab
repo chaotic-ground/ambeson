@@ -1,15 +1,15 @@
 import { starts_with, slice, split_lines, text_contains, parse_int, parse_num } from "std/text"
 import { json_path } from "./path.ab"
-import { pure_query } from "./pure.ab"
+import { query_segments } from "./backend.ab"
 
 fun query(doc: Text, path: Text, mode: Text): Text? {
     const segments = json_path(path)?
-    return pure_query(doc, segments, mode)?
+    return query_segments(doc, segments, mode)?
 }
 
 /// Tells whether `doc` is a single valid JSON value.
 pub fun json_valid(doc: Text): Bool {
-    pure_query(doc, "[]", "get") failed {
+    query_segments(doc, "[]", "valid") failed {
         return false
     }
     return true

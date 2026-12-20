@@ -1,0 +1,33 @@
+import { pure_query } from "./pure.ab"
+
+// Mirrors the modes of src/pure.awk. jq prints numbers as written from 1.7 on, like the awk parser.
+const jq_program = "def walk_path($p): reduce $p[] as $k ([true, .];
+  if .[0] then .[1] as $c
+    | if ($k | type) == \"string\" and ($c | type) == \"object\" and ($c | has($k)) then [true, $c[$k]]
+      elif ($k | type) == \"number\" and ($c | type) == \"array\" and $k >= -($c | length) and $k < ($c | length) then [true, $c[$k]]
+      else [false] end
+  else . end);
+def fit($t): type as $type | if any($t[]; . == $type) then . else \"\" | halt_error(4) end;
+(try [inputs] catch (\"\" | halt_error(2))) | if length != 1 then \"\" | halt_error(2) else .[0] end
+| walk_path($path) as [$found, $v]
+| if $found | not then \"\" | halt_error(1)
+  elif $mode == \"valid\" then empty
+  elif $mode == \"get\" then $v | tojson
+  elif $mode == \"text\" then $v | fit([\"string\"]) | . + \".\"
+  elif $mode == \"keys\" then $v | fit([\"object\"]) | keys_unsorted[] | tojson
+  elif $mode == \"items\" then $v | fit([\"array\"]) | .[] | tojson
+  elif $mode == \"len\" then $v | fit([\"object\", \"array\"]) | length
+  else \"\" | halt_error(3) end"
+
+/// Runs jq like `pure_query`, with the same output and exit statuses.
+/// Numbers go through the awk parser: jq 1.6 rounds them, and `num` needs plain decimals.
+pub fun jq_query(doc: Text, segments: Text, mode: Text, version: Text): Text? {
+    if version == "1.6" and (mode == "get" or mode == "items" or mode == "num") {
+        return pure_query(doc, segments, mode)?
+    }
+    if mode == "num" {
+        const value = jq_query(doc, segments, "get", version)?
+        return pure_query(value, "[]", "num")?
+    }
+    return $ printf '%s' "{doc}" | jq -nr --argjson path "{segments}" --arg mode "{mode}" "{jq_program}" 2>/dev/null $?
+}

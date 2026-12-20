@@ -1,5 +1,5 @@
-# Finds the value at ENVIRON["AMBESON_PATH"] (a JSON array of segments) in the JSON on stdin.
-# Exits 1 if it is missing, 2 if the JSON is invalid, 4 if `mode` does not fit its type.
+# Reads the value at ENVIRON["AMBESON_PATH"] (JSON array of segments) from stdin; src/jq.ab mirrors it.
+# Modes: valid, get, text, num, keys, items, len. Exits 1 if missing, 2 if invalid, 4 on wrong type.
 BEGIN {
     for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i
     hex = "0123456789abcdef"
@@ -287,12 +287,13 @@ END {
         if (c != ",") exit 3
     }
     s = doc; n = length(s); pos = 1; found = (tlen == 0)
-    v = parse_value(0, 1, tlen == 0)
+    v = parse_value(0, 1, tlen == 0 && mode != "valid")
     ws()
     if (pos <= n) bad_json()
     if (tlen == 0) result = v
     if (!found) exit 1
     c = substr(result, 1, 1)
+    if (mode == "valid") exit 0
     if (mode == "" || mode == "get") printf "%s", result
     else if (mode == "text") {
         if (c != "\"") exit 4
