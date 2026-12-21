@@ -26,23 +26,6 @@ main {
 }
 ```
 
-| Function | Returns |
-| --- | --- |
-| `json_string(text)` | `text` as a JSON string literal, quotes included |
-| `json_array(items)` | A JSON array of `items`, each already JSON text |
-| `json_object(keys, values)` | A JSON object of `keys` paired with `values` (JSON text); fails if the lengths differ |
-| `json_valid(doc)` | Whether `doc` is a single valid JSON value |
-| `json_get(doc, path)` | The value at `path` as compact JSON, formatted as `jq -c` does; fails if missing |
-| `json_has(doc, path)` | Whether `doc` has a value, `null` included, at `path` |
-| `json_type(doc, path)` | `object`, `array`, `string`, `number`, `bool` or `null`; fails if missing |
-| `json_get_text(doc, path)` | The string at `path` with escapes decoded |
-| `json_get_int(doc, path)` | The whole number at `path` as an `Int` |
-| `json_get_num(doc, path)` | The number at `path` as a `Num` |
-| `json_get_bool(doc, path)` | The boolean at `path` |
-| `json_keys(doc, path)` | The keys of the object at `path`, in document order |
-| `json_items(doc, path)` | The items of the array at `path`, each as compact JSON |
-| `json_len(doc, path)` | The length of the array, or the number of keys of the object, at `path` |
-
 The readers fail if the value is missing or has another type.
 
 Each reader parses `doc` again. To read many values from one document, parse it once with
@@ -61,6 +44,216 @@ Readers that decode or list values (`_text`, `_int`, `_num`, `_keys`, `_items`, 
 backend, but on the value found rather than on the whole document.
 
 Paths are a subset of jq paths: `.`, `.key`, `.["any key"]`, `[0]` and `[-1]`, chained as in `.items[0].name`.
+
+## Functions
+
+This list is generated from the doc comments by `scripts/docs.sh`, which runs `amber docs`.
+
+<!-- docs start -->
+
+### `json_string`
+
+```ab
+pub fun json_string(text: Text): Text
+```
+
+Returns `text` as a JSON string literal, quotes included.
+
+### `json_array`
+
+```ab
+pub fun json_array(items: [Text]): Text
+```
+
+Returns a JSON array of `items`, each already JSON text.
+
+### `json_object`
+
+```ab
+pub fun json_object(keys: [Text], values: [Text]): Text?
+```
+
+Returns a JSON object pairing each of `keys` with the JSON text at the same place in `values`.
+Fails when the two arrays differ in length.
+
+### `json_get`
+
+```ab
+pub fun json_get(doc: Text, path: Text): Text?
+```
+
+Returns the value at `path` in `doc` as compact JSON, with strings still quoted.
+
+### `json_get_bool`
+
+```ab
+pub fun json_get_bool(doc: Text, path: Text): Bool?
+```
+
+Returns the boolean at `path`. Fails if it is not `true` or `false`.
+
+### `json_get_bool_in`
+
+```ab
+pub fun json_get_bool_in(idx: Text, path: Text): Bool?
+```
+
+Like `json_get_bool`, on an index from `json_index`.
+
+### `json_get_in`
+
+```ab
+pub fun json_get_in(idx: Text, path: Text): Text?
+```
+
+Like `json_get`, on an index from `json_index`.
+
+### `json_get_int`
+
+```ab
+pub fun json_get_int(doc: Text, path: Text): Int?
+```
+
+Returns the number at `path` as an `Int`. Fails if it is not a whole number.
+
+### `json_get_int_in`
+
+```ab
+pub fun json_get_int_in(idx: Text, path: Text): Int?
+```
+
+Like `json_get_int`, on an index from `json_index`.
+
+### `json_get_num`
+
+```ab
+pub fun json_get_num(doc: Text, path: Text): Num?
+```
+
+Returns the number at `path` as a `Num`. Fails if it is not a number.
+
+### `json_get_num_in`
+
+```ab
+pub fun json_get_num_in(idx: Text, path: Text): Num?
+```
+
+Like `json_get_num`, on an index from `json_index`.
+
+### `json_get_text`
+
+```ab
+pub fun json_get_text(doc: Text, path: Text): Text?
+```
+
+Returns the string at `path` with its escapes decoded. Fails if it is not a string.
+
+### `json_get_text_in`
+
+```ab
+pub fun json_get_text_in(idx: Text, path: Text): Text?
+```
+
+Like `json_get_text`, on an index from `json_index`.
+
+### `json_has`
+
+```ab
+pub fun json_has(doc: Text, path: Text): Bool
+```
+
+Tells whether `doc` has a value, `null` included, at `path`.
+
+### `json_has_in`
+
+```ab
+pub fun json_has_in(idx: Text, path: Text): Bool
+```
+
+Like `json_has`, on an index from `json_index`.
+
+### `json_index`
+
+```ab
+pub fun json_index(doc: Text): Text?
+```
+
+Parses `doc` once for the `_in` readers: one `segments<TAB>value` line per value, in document order.
+Fails with status 2 if `doc` is invalid.
+
+### `json_items`
+
+```ab
+pub fun json_items(doc: Text, path: Text): [Text]?
+```
+
+Returns each item of the array at `path` as compact JSON.
+
+### `json_items_in`
+
+```ab
+pub fun json_items_in(idx: Text, path: Text): [Text]?
+```
+
+Like `json_items`, on an index from `json_index`.
+
+### `json_keys`
+
+```ab
+pub fun json_keys(doc: Text, path: Text): [Text]?
+```
+
+Returns the keys of the object at `path` in document order.
+
+### `json_keys_in`
+
+```ab
+pub fun json_keys_in(idx: Text, path: Text): [Text]?
+```
+
+Like `json_keys`, on an index from `json_index`.
+
+### `json_len`
+
+```ab
+pub fun json_len(doc: Text, path: Text): Int?
+```
+
+Returns the length of the array, or the number of keys of the object, at `path`.
+
+### `json_len_in`
+
+```ab
+pub fun json_len_in(idx: Text, path: Text): Int?
+```
+
+Like `json_len`, on an index from `json_index`.
+
+### `json_type`
+
+```ab
+pub fun json_type(doc: Text, path: Text): Text?
+```
+
+Returns the type of the value at `path`: object, array, string, number, bool or null.
+
+### `json_type_in`
+
+```ab
+pub fun json_type_in(idx: Text, path: Text): Text?
+```
+
+Like `json_type`, on an index from `json_index`.
+
+### `json_valid`
+
+```ab
+pub fun json_valid(doc: Text): Bool
+```
+
+Tells whether `doc` is a single valid JSON value.
+
+<!-- docs end -->
 
 ## Backends
 
