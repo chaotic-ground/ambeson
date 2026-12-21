@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0](https://github.com/chaotic-ground/ambeson/compare/v0.1.0...v0.2.0) (2026-12-21)
+
+
+### Features
+
+* add json_index and _in readers ([#27](https://github.com/chaotic-ground/ambeson/issues/27)) ([ad2b99b](https://github.com/chaotic-ground/ambeson/commit/ad2b99b1f679befe02f06a95fecca32ddf839563))
+* depend on amber-json-escape and amber-json-path through Jura ([#30](https://github.com/chaotic-ground/ambeson/issues/30)) ([a98fe29](https://github.com/chaotic-ground/ambeson/commit/a98fe29ef01d810f63fbe951b89abdb905bfe12b))
+
 ## 0.1.0 (2026-12-21)
 
 
