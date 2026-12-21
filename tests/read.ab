@@ -24,14 +24,37 @@ test "json_valid accepts one JSON value" {
 }
 
 test "json_valid rejects other text" {
-    for bad in ["", "[1,]", "\{\"a\":1,}", "1 2", "'a'", "nul", "[1", "\"a", "\{1:2}", "\"\\x\"", "\"\\ud800\""] {
+    const invalid = [
+        "",
+        "[1,]",
+        "\{\"a\":1,}",
+        "1 2",
+        "'a'",
+        "nul",
+        "[1",
+        "\"a",
+        "\{1:2}",
+        "\"\\x\"",
+        "\"\\ud800\"",
+    ]
+    for bad in invalid {
         assert(not json_valid(bad))?
     }
 }
 
 test "the pure backend rejects what jq lets through" {
     if backend() == "pure" {
-        for bad in ["01", "-01", ".5", "1.", "+1", "nan", "NaN", "[Infinity]"] {
+        const lenient = [
+            "01",
+            "-01",
+            ".5",
+            "1.",
+            "+1",
+            "nan",
+            "NaN",
+            "[Infinity]",
+        ]
+        for bad in lenient {
             assert(not json_valid(bad))?
         }
     }
@@ -61,7 +84,16 @@ test "json_get returns compact JSON" {
 }
 
 test "json_get fails on missing values" {
-    for path in [".nope", ".tags[2]", ".tags[-3]", ".name.x", ".owner[0]", ".tags.x", "bad path"] {
+    const missing = [
+        ".nope",
+        ".tags[2]",
+        ".tags[-3]",
+        ".name.x",
+        ".owner[0]",
+        ".tags.x",
+        "bad path",
+    ]
+    for path in missing {
         assert_eq(get(path), "<missing>")?
     }
 }

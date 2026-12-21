@@ -19,15 +19,21 @@ def fit($t): type as $type | if any($t[]; . == $type) then . else \"\" | halt_er
   elif $mode == \"len\" then $v | fit([\"object\", \"array\"]) | length
   else \"\" | halt_error(3) end"
 
+const jq_index_program = "(try [inputs] catch (\"\" | halt_error(2))) | if length != 1 then \"\" | halt_error(2) else .[0] end
+| . as $d | ([], paths) as $p | ($p | tojson) + \"\\t\" + ($d | getpath($p) | tojson)"
+
 /// Runs jq like `pure_query`, with the same output and exit statuses.
 /// Numbers go through the awk parser: jq 1.6 rounds them, and `num` needs plain decimals.
 pub fun jq_query(doc: Text, segments: Text, mode: Text, version: Text): Text? {
-    if version == "1.6" and (mode == "get" or mode == "items" or mode == "num") {
+    if version == "1.6" and (mode == "get" or mode == "items" or mode == "num" or mode == "index") {
         return pure_query(doc, segments, mode)?
     }
     if mode == "num" {
         const value = jq_query(doc, segments, "get", version)?
         return pure_query(value, "[]", "num")?
+    }
+    if mode == "index" {
+        return $ printf '%s' "{doc}" | jq -nr "{jq_index_program}" 2>/dev/null $?
     }
     return $ printf '%s' "{doc}" | jq -nr --argjson path "{segments}" --arg mode "{mode}" "{jq_program}" 2>/dev/null $?
 }

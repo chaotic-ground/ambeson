@@ -1,0 +1,132 @@
+import { assert, assert_eq } from "std/test"
+import { join } from "std/text"
+import { json_index, json_get, json_get_in, json_has_in, json_type, json_type_in } from "../ambeson.ab"
+import { json_get_text, json_get_text_in, json_get_int_in, json_get_num_in, json_get_bool_in } from "../ambeson.ab"
+import { json_keys, json_keys_in, json_items, json_items_in, json_len, json_len_in } from "../ambeson.ab"
+
+const doc = "\{
+  \"name\": \"ambe\\u0073on\", \"é\": \"x\\ny\",
+  \"count\": 42, \"big\": 1.5e3, \"ok\": true, \"none\": null,
+  \"list\": [1, \"two\", [3], \{\"four\": 4}],
+  \"obj\": \{\"b\": 1, \"a\\\"q\": 2, \"\": 3, \"b\": \{\"c\": 6}}
+}"
+
+const paths = [
+    ".",
+    ".name",
+    ".[\"é\"]",
+    ".[\"\\u00e9\"]",
+    ".count",
+    ".big",
+    ".ok",
+    ".none",
+    ".list",
+    ".list[0]",
+    ".list[-1]",
+    ".list[-1].four",
+    ".list[2][0]",
+    ".obj",
+    ".obj.b",
+    ".obj.b.c",
+    ".obj[\"a\\\"q\"]",
+    ".obj[\"\"]",
+    ".nope",
+    ".list[4]",
+    ".list[-5]",
+    ".obj.b.x",
+    ".name.x",
+]
+
+fun get(source: Text, path: Text, indexed: Bool): Text {
+    if indexed {
+        return json_get_in(source, path) failed {
+            return "<missing>"
+        }
+    }
+    return json_get(source, path) failed {
+        return "<missing>"
+    }
+}
+
+fun typed(source: Text, path: Text, indexed: Bool): Text {
+    if indexed {
+        return json_type_in(source, path) failed {
+            return "<missing>"
+        }
+    }
+    return json_type(source, path) failed {
+        return "<missing>"
+    }
+}
+
+fun text(source: Text, path: Text, indexed: Bool): Text {
+    if indexed {
+        return json_get_text_in(source, path) failed {
+            return "<fail {status()}>"
+        }
+    }
+    return json_get_text(source, path) failed {
+        return "<fail {status()}>"
+    }
+}
+
+fun listed(source: Text, path: Text, indexed: Bool): Text {
+    let parts = [Text]
+    if indexed {
+        parts += [join(json_keys_in(source, path) failed { return "<keys fail>" }, "|")]
+        parts += [join(json_items_in(source, path) failed { return "<items fail>" }, "|")]
+        parts += ["{json_len_in(source, path) failed { return "<len fail>" }}"]
+    } else {
+        parts += [join(json_keys(source, path) failed { return "<keys fail>" }, "|")]
+        parts += [join(json_items(source, path) failed { return "<items fail>" }, "|")]
+        parts += ["{json_len(source, path) failed { return "<len fail>" }}"]
+    }
+    return join(parts, " ")
+}
+
+test "json_index lists every value with its path" {
+    assert_eq(trust json_index("\{\"a\": [1, \{\"b\": \"x\"}], \"e\": \{}, \"a\": [true]}"), "[]\t\{\"a\":[true],\"e\":\{}}\n[\"a\"]\t[true]\n[\"a\",0]\ttrue\n[\"e\"]\t\{}")?
+    assert_eq(trust json_index("1"), "[]\t1")?
+}
+
+test "json_index fails on invalid JSON" {
+    let failed_as_expected = false
+    json_index("[1,") failed {
+        failed_as_expected = true
+    }
+    assert(failed_as_expected)?
+}
+
+test "the _in readers agree with the readers on the document" {
+    const idx = trust json_index(doc)
+    for path in paths {
+        assert_eq(get(idx, path, true), get(doc, path, false))?
+        assert_eq(typed(idx, path, true), typed(doc, path, false))?
+        assert_eq(text(idx, path, true), text(doc, path, false))?
+    }
+    const listed_paths = [
+        ".",
+        ".list",
+        ".obj",
+        ".obj.b",
+        ".count",
+        ".nope",
+    ]
+    for path in listed_paths {
+        assert_eq(listed(idx, path, true), listed(doc, path, false))?
+    }
+}
+
+test "the typed _in readers convert values" {
+    const idx = trust json_index(doc)
+    assert(json_has_in(idx, ".none"))?
+    assert(not json_has_in(idx, ".nope"))?
+    assert_eq(trust json_get_int_in(idx, ".big"), 1500)?
+    assert_eq(trust json_get_num_in(idx, ".big"), 1500)?
+    assert_eq(trust json_get_bool_in(idx, ".ok"), true)?
+    let failed_as_expected = false
+    json_get_bool_in(idx, ".count") failed {
+        failed_as_expected = status() == 4
+    }
+    assert(failed_as_expected)?
+}

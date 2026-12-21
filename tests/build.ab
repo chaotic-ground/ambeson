@@ -1,6 +1,5 @@
 import { assert, assert_eq } from "std/test"
 import { json_string, json_array, json_object } from "../ambeson.ab"
-import { has_control } from "../src/escape/escape.ab"
 
 test "json_string quotes and escapes" {
     assert_eq(json_string("plain"), "\"plain\"")?
@@ -33,11 +32,6 @@ test "json_object fails on length mismatch" {
         failed_as_expected = true
     }
     assert_eq(failed_as_expected, true)?
-}
-
-test "has_control finds control characters" {
-    assert(not has_control("plain 한글"))?
-    assert(has_control(trust $ printf "a\\001b" $))?
 }
 
 test "json_string keeps backslash-u text apart from escapes" {

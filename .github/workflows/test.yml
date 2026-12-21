@@ -37,8 +37,19 @@ jobs:
         with:
           amber-version: ${{ steps.version.outputs.amber }}
 
+      - name: Install Jura and the dependencies
+        run: |
+          v="$(awk '$1 == "jura" { print $2 }' .tool-versions)"
+          base=https://github.com/chaotic-ground/jura/releases/download
+          mkdir -p "$RUNNER_TEMP/jura"
+          curl -sSfL "${base}/v${v}/jura-x86_64-unknown-linux-gnu.tar.gz" | tar xz -C "$RUNNER_TEMP/jura"
+          "$RUNNER_TEMP/jura/jura" install --locked
+
       - name: Check src/pure_awk.ab matches src/pure.awk
         run: scripts/embed-awk.sh && git diff --exit-code
+
+      - name: Check the README's function list matches the doc comments
+        run: scripts/docs.sh && git diff --exit-code README.md
 
       - name: Check every Amber file compiles
         run: git ls-files -z '*.ab' | xargs -0 -r -n1 amber check
@@ -58,7 +69,7 @@ jobs:
           AMBESON_BACKEND: ${{ matrix.backend == 'pure' && 'pure' || 'jq' }}
         run: |
           jq --version
-          amber test .
+          amber test tests
 
       # The pure backend runs on whatever awk is installed, so try the common ones too.
       - name: Run the tests with gawk and BusyBox awk
@@ -71,5 +82,5 @@ jobs:
           for awk in gawk 'busybox awk'; do
             printf '#!/bin/sh\nexec %s "$@"\n' "$awk" > "$shim/awk"
             chmod +x "$shim/awk"
-            PATH="$shim:$PATH" amber test .
+            PATH="$shim:$PATH" amber test tests
           done

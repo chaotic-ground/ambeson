@@ -1,0 +1,3 @@
+[dependencies]
+"github.com/chaotic-ground/amber-json-escape" = "main"
+"github.com/chaotic-ground/amber-json-path" = "main"
