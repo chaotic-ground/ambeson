@@ -37,13 +37,9 @@ jobs:
         with:
           amber-version: ${{ steps.version.outputs.amber }}
 
-      - name: Install Jura and the dependencies
-        run: |
-          v="$(awk '$1 == "jura" { print $2 }' .tool-versions)"
-          base=https://github.com/chaotic-ground/jura/releases/download
-          mkdir -p "$RUNNER_TEMP/jura"
-          curl -sSfL "${base}/v${v}/jura-x86_64-unknown-linux-gnu.tar.gz" | tar xz -C "$RUNNER_TEMP/jura"
-          "$RUNNER_TEMP/jura/jura" install --locked
+      - uses: chaotic-ground/setup-jura@f87e2e699fa4c79d979fa8dbec1a3d22e3b0171d  # main
+        with:
+          install: true
 
       - name: Check src/pure_awk.ab matches src/pure.awk
         run: scripts/embed-awk.sh && git diff --exit-code
