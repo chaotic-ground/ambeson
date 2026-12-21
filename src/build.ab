@@ -1,5 +1,5 @@
 import { join } from "std/text"
-import { json_string } from "./escape/escape.ab"
+import { json_string } from "github.com/chaotic-ground/amber-json-escape/escape.ab"
 
 /// Returns a JSON array of `items`, each already JSON text.
 pub fun json_array(items: [Text]): Text {

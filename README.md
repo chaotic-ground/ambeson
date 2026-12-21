@@ -8,17 +8,18 @@ otherwise, with the same results either way.
 
 ## Usage
 
-Add it to your `amethyst.ini`:
+Add it to your `Jura.toml` and run `jura install` ([Jura](https://github.com/chaotic-ground/jura)),
+which also fetches the packages ambeson depends on:
 
-```ini
+```toml
 [dependencies]
-ambeson = https://github.com/chaotic-ground/ambeson.git
+"github.com/chaotic-ground/ambeson" = "main"
 ```
 
 Then import from the entry file:
 
 ```ab
-import { json_object, json_string } from "./vendor/ambeson/ambeson.ab"
+import { json_object, json_string } from "github.com/chaotic-ground/ambeson/ambeson.ab"
 
 main {
     echo(trust json_object(["name", "lang"], [json_string("ambeson"), json_string("Amber")]))
@@ -76,12 +77,10 @@ that the awk parser rejects as invalid JSON.
 
 ## Layout
 
-The code is in three layers, each importing only from the ones before it,
-so the lower two can later become packages of their own:
-
-1. `src/escape/`: JSON string escaping (`json_string`).
-2. `src/path/`: the jq-style path parser.
-3. The rest of `src/`: builders, readers and the awk and jq backends.
+String escaping and the path parser are packages of their own,
+[amber-json-escape](https://github.com/chaotic-ground/amber-json-escape) and
+[amber-json-path](https://github.com/chaotic-ground/amber-json-path), declared in `Jura.toml`.
+`src/` holds the builders, the readers and the awk and jq backends.
 
 ## License
 

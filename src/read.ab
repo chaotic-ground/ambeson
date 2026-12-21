@@ -1,5 +1,5 @@
 import { starts_with, slice, split_lines, text_contains, parse_int, parse_num } from "std/text"
-import { json_path } from "./path/path.ab"
+import { json_path } from "github.com/chaotic-ground/amber-json-path/path.ab"
 import { query_segments } from "./backend.ab"
 
 // Finds the line for `segments` in an index from `json_index`, by parameter expansion alone.

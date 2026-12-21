@@ -2,3 +2,7 @@
 amethyst_modules/
 vendor/
 target/
+
+# Jura's packages and the links to them.
+/.jurassic_park/
+**/github.com

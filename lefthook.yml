@@ -3,6 +3,6 @@
 pre-push:
   commands:
     amber-test-pure:
-      run: AMBESON_BACKEND=pure amber test .
+      run: AMBESON_BACKEND=pure amber test tests
     amber-test-jq:
-      run: command -v jq >/dev/null || exit 0; AMBESON_BACKEND=jq amber test .
+      run: command -v jq >/dev/null || exit 0; AMBESON_BACKEND=jq amber test tests
