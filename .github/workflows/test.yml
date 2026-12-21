@@ -37,7 +37,7 @@ jobs:
         with:
           amber-version: ${{ steps.version.outputs.amber }}
 
-      - uses: chaotic-ground/setup-jura@f0f71b56bb616931077d55f7d4b0a3640ab4f293  # main
+      - uses: chaotic-ground/setup-jura@05c7a6a5639d3e4d0716c47a9d9609a59bf78965  # v0.2.0
         with:
           install: true
 
