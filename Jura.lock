@@ -1,0 +1,15 @@
+# Written by Jura; do not edit by hand.
+version = 1
+
+[[package]]
+name = "github.com/chaotic-ground/amber-json-escape"
+rev = "f8c96711f9c00f4fc30f007994620f3a8d446ede"
+requested = "main"
+checksum = "sha256:1f6b559de981239e616e3200b501393ac84d7e3a92dee6d04730003043b9bec0"
+
+[[package]]
+name = "github.com/chaotic-ground/amber-json-path"
+rev = "545b1cf8951d8576ffe1ea366fb771d11491a4ad"
+requested = "main"
+checksum = "sha256:03ee17050a604fd540f4ba819b9bed8958b979c10a1503473b7c301f7165988c"
+dependencies = ["github.com/chaotic-ground/amber-json-escape@f8c96711f9c00f4fc30f007994620f3a8d446ede"]
