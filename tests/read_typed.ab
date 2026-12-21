@@ -27,7 +27,15 @@ test "json_get_text decodes strings" {
 }
 
 test "json_get_text fails on other types" {
-    for path in [".count", ".yes", ".nothing", ".list", ".obj", ".missing"] {
+    const not_text = [
+        ".count",
+        ".yes",
+        ".nothing",
+        ".list",
+        ".obj",
+        ".missing",
+    ]
+    for path in not_text {
         assert(fails_text(path))?
     }
 }

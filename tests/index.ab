@@ -11,7 +11,31 @@ const doc = "\{
   \"obj\": \{\"b\": 1, \"a\\\"q\": 2, \"\": 3, \"b\": \{\"c\": 6}}
 }"
 
-const paths = [".", ".name", ".[\"é\"]", ".[\"\\u00e9\"]", ".count", ".big", ".ok", ".none", ".list", ".list[0]", ".list[-1]", ".list[-1].four", ".list[2][0]", ".obj", ".obj.b", ".obj.b.c", ".obj[\"a\\\"q\"]", ".obj[\"\"]", ".nope", ".list[4]", ".list[-5]", ".obj.b.x", ".name.x"]
+const paths = [
+    ".",
+    ".name",
+    ".[\"é\"]",
+    ".[\"\\u00e9\"]",
+    ".count",
+    ".big",
+    ".ok",
+    ".none",
+    ".list",
+    ".list[0]",
+    ".list[-1]",
+    ".list[-1].four",
+    ".list[2][0]",
+    ".obj",
+    ".obj.b",
+    ".obj.b.c",
+    ".obj[\"a\\\"q\"]",
+    ".obj[\"\"]",
+    ".nope",
+    ".list[4]",
+    ".list[-5]",
+    ".obj.b.x",
+    ".name.x",
+]
 
 fun get(source: Text, path: Text, indexed: Bool): Text {
     if indexed {
@@ -80,7 +104,15 @@ test "the _in readers agree with the readers on the document" {
         assert_eq(typed(idx, path, true), typed(doc, path, false))?
         assert_eq(text(idx, path, true), text(doc, path, false))?
     }
-    for path in [".", ".list", ".obj", ".obj.b", ".count", ".nope"] {
+    const listed_paths = [
+        ".",
+        ".list",
+        ".obj",
+        ".obj.b",
+        ".count",
+        ".nope",
+    ]
+    for path in listed_paths {
         assert_eq(listed(idx, path, true), listed(doc, path, false))?
     }
 }
