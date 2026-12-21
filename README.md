@@ -44,6 +44,21 @@ main {
 
 The readers fail if the value is missing or has another type.
 
+Each reader parses `doc` again. To read many values from one document, parse it once with
+`json_index(doc)` and pass the result to the `_in` form of any reader, such as `json_get_text_in(idx, path)`:
+
+```ab
+const idx = trust json_index(doc)
+echo(trust json_get_text_in(idx, ".owner.login"))
+echo(trust json_len_in(idx, ".topics"))
+```
+
+The index is text with one `segments<TAB>value` line per value, the path as a JSON array and the value
+as compact JSON. A lookup is a string search in the shell, with no new process, except for paths with
+negative indexes or escaped keys, which are read from the whole document again.
+Readers that decode or list values (`_text`, `_int`, `_num`, `_keys`, `_items`, `_len`) still run the
+backend, but on the value found rather than on the whole document.
+
 Paths are a subset of jq paths: `.`, `.key`, `.["any key"]`, `[0]` and `[-1]`, chained as in `.items[0].name`.
 
 ## Backends

@@ -1,5 +1,5 @@
 # Reads the value at ENVIRON["AMBESON_PATH"] (JSON array of segments) from stdin; src/jq.ab mirrors it.
-# Modes: valid, get, text, num, keys, items, len. Exits 1 if missing, 2 if invalid, 4 on wrong type.
+# Modes: valid, get, text, num, keys, items, len, index. Exits 1 if missing, 2 if invalid, 4 on wrong type.
 BEGIN {
     for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i
     hex = "0123456789abcdef"
@@ -271,6 +271,27 @@ function members(    c, v, cnt) {
     }
 }
 
+# Records every value of compact `s` from pos as "segments<TAB>value", in document order.
+function walk(seg,    slot, start, c, k, i) {
+    slot = ++lines
+    start = pos
+    c = substr(s, pos, 1)
+    if (c == "{" || c == "[") {
+        pos++
+        i = 0
+        if (substr(s, pos, 1) == (c == "{" ? "}" : "]")) pos++
+        else while (1) {
+            if (c == "{") {
+                k = parse_string(1)
+                pos++
+            } else k = i++
+            walk(seg (seg == "" ? "" : ",") k)
+            if (substr(s, pos++, 1) != ",") break
+        }
+    } else parse_value(1, 0, 0)
+    line[slot] = "[" seg "]\t" substr(s, start, pos - start)
+}
+
 END {
     s = ENVIRON["AMBESON_PATH"]; n = length(s); pos = 1; tlen = 0
     ws()
@@ -294,6 +315,12 @@ END {
     if (!found) exit 1
     c = substr(result, 1, 1)
     if (mode == "valid") exit 0
+    if (mode == "index") {
+        s = result; n = length(s); pos = 1; lines = 0
+        walk("")
+        for (i = 1; i <= lines; i++) printf "%s%s", (i > 1 ? "\n" : ""), line[i]
+        exit 0
+    }
     if (mode == "" || mode == "get") printf "%s", result
     else if (mode == "text") {
         if (c != "\"") exit 4

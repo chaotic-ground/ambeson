@@ -2,9 +2,38 @@ import { starts_with, slice, split_lines, text_contains, parse_int, parse_num } 
 import { json_path } from "./path/path.ab"
 import { query_segments } from "./backend.ab"
 
-fun query(doc: Text, path: Text, mode: Text): Text? {
+// Finds the line for `segments` in an index from `json_index`, by parameter expansion alone.
+fun lookup(idx: Text, segments: Text): Text? {
+    return $ all=\$(printf '\\n%s' "{idx}"); key=\$(printf '\\n%s\\t' "{segments}"); nl=\$(printf '\\nx'); nl="\$\{nl%x}"; case "\$all" in *"\$key"*) rest="\$\{all#*"\$key"}"; printf '%s' "\$\{rest%%"\$nl"*}";; *) exit 1;; esac $?
+}
+
+// The index lists canonical paths only; ones with escapes or negative indexes go through the root.
+fun query_in(idx: Text, path: Text, mode: Text): Text? {
     const segments = json_path(path)?
-    return query_segments(doc, segments, mode)?
+    let value = ""
+    let found = true
+    value = lookup(idx, segments) failed {
+        found = false
+    }
+    if not found {
+        if not text_contains(segments, "\\") and not text_contains(segments, "-") {
+            fail 1
+        }
+        const root = lookup(idx, "[]")?
+        return query_segments(root, segments, mode)?
+    }
+    if mode == "get" {
+        return value
+    }
+    return query_segments(value, "[]", mode)?
+}
+
+fun query(source: Text, path: Text, mode: Text, indexed: Bool): Text? {
+    if indexed {
+        return query_in(source, path, mode)?
+    }
+    const segments = json_path(path)?
+    return query_segments(source, segments, mode)?
 }
 
 /// Tells whether `doc` is a single valid JSON value.
@@ -15,22 +44,45 @@ pub fun json_valid(doc: Text): Bool {
     return true
 }
 
-/// Returns the value at `path` in `doc` as compact JSON, with strings still quoted.
-pub fun json_get(doc: Text, path: Text): Text? {
-    return query(doc, path, "get")?
+/// Parses `doc` once for the `_in` readers: one `segments<TAB>value` line per value, in document order.
+/// Fails with status 2 if `doc` is invalid.
+pub fun json_index(doc: Text): Text? {
+    return query_segments(doc, "[]", "index")?
 }
 
-/// Tells whether `doc` has a value, `null` included, at `path`.
-pub fun json_has(doc: Text, path: Text): Bool {
-    json_get(doc, path) failed {
+fun get_value(source: Text, path: Text, indexed: Bool): Text? {
+    return query(source, path, "get", indexed)?
+}
+
+/// Returns the value at `path` in `doc` as compact JSON, with strings still quoted.
+pub fun json_get(doc: Text, path: Text): Text? {
+    return get_value(doc, path, false)?
+}
+
+/// Like `json_get`, on an index from `json_index`.
+pub fun json_get_in(idx: Text, path: Text): Text? {
+    return get_value(idx, path, true)?
+}
+
+fun has_value(source: Text, path: Text, indexed: Bool): Bool {
+    get_value(source, path, indexed) failed {
         return false
     }
     return true
 }
 
-/// Returns the type of the value at `path`: object, array, string, number, bool or null.
-pub fun json_type(doc: Text, path: Text): Text? {
-    const value = json_get(doc, path)?
+/// Tells whether `doc` has a value, `null` included, at `path`.
+pub fun json_has(doc: Text, path: Text): Bool {
+    return has_value(doc, path, false)
+}
+
+/// Like `json_has`, on an index from `json_index`.
+pub fun json_has_in(idx: Text, path: Text): Bool {
+    return has_value(idx, path, true)
+}
+
+fun type_value(source: Text, path: Text, indexed: Bool): Text? {
+    const value = get_value(source, path, indexed)?
     if {
         starts_with(value, "\{") {
             return "object"
@@ -53,30 +105,66 @@ pub fun json_type(doc: Text, path: Text): Text? {
     }
 }
 
-/// Returns the string at `path` with its escapes decoded. Fails if it is not a string.
-pub fun json_get_text(doc: Text, path: Text): Text? {
-    const out = query(doc, path, "text")?
+/// Returns the type of the value at `path`: object, array, string, number, bool or null.
+pub fun json_type(doc: Text, path: Text): Text? {
+    return type_value(doc, path, false)?
+}
+
+/// Like `json_type`, on an index from `json_index`.
+pub fun json_type_in(idx: Text, path: Text): Text? {
+    return type_value(idx, path, true)?
+}
+
+fun get_text_value(source: Text, path: Text, indexed: Bool): Text? {
+    const out = query(source, path, "text", indexed)?
     if out == "." {
         return ""
     }
     return slice(out, 0, len(out) - 1)
 }
 
+/// Returns the string at `path` with its escapes decoded. Fails if it is not a string.
+pub fun json_get_text(doc: Text, path: Text): Text? {
+    return get_text_value(doc, path, false)?
+}
+
+/// Like `json_get_text`, on an index from `json_index`.
+pub fun json_get_text_in(idx: Text, path: Text): Text? {
+    return get_text_value(idx, path, true)?
+}
+
+fun get_int_value(source: Text, path: Text, indexed: Bool): Int? {
+    const out = query(source, path, "num", indexed)?
+    return parse_int(out)?
+}
+
 /// Returns the number at `path` as an `Int`. Fails if it is not a whole number.
 pub fun json_get_int(doc: Text, path: Text): Int? {
-    const out = query(doc, path, "num")?
-    return parse_int(out)?
+    return get_int_value(doc, path, false)?
+}
+
+/// Like `json_get_int`, on an index from `json_index`.
+pub fun json_get_int_in(idx: Text, path: Text): Int? {
+    return get_int_value(idx, path, true)?
+}
+
+fun get_num_value(source: Text, path: Text, indexed: Bool): Num? {
+    const out = query(source, path, "num", indexed)?
+    return parse_num(out)?
 }
 
 /// Returns the number at `path` as a `Num`. Fails if it is not a number.
 pub fun json_get_num(doc: Text, path: Text): Num? {
-    const out = query(doc, path, "num")?
-    return parse_num(out)?
+    return get_num_value(doc, path, false)?
 }
 
-/// Returns the boolean at `path`. Fails if it is not `true` or `false`.
-pub fun json_get_bool(doc: Text, path: Text): Bool? {
-    const value = query(doc, path, "get")?
+/// Like `json_get_num`, on an index from `json_index`.
+pub fun json_get_num_in(idx: Text, path: Text): Num? {
+    return get_num_value(idx, path, true)?
+}
+
+fun get_bool_value(source: Text, path: Text, indexed: Bool): Bool? {
+    const value = query(source, path, "get", indexed)?
     if {
         value == "true" {
             return true
@@ -90,10 +178,19 @@ pub fun json_get_bool(doc: Text, path: Text): Bool? {
     }
 }
 
-/// Returns the keys of the object at `path` in document order.
-pub fun json_keys(doc: Text, path: Text): [Text]? {
+/// Returns the boolean at `path`. Fails if it is not `true` or `false`.
+pub fun json_get_bool(doc: Text, path: Text): Bool? {
+    return get_bool_value(doc, path, false)?
+}
+
+/// Like `json_get_bool`, on an index from `json_index`.
+pub fun json_get_bool_in(idx: Text, path: Text): Bool? {
+    return get_bool_value(idx, path, true)?
+}
+
+fun keys_value(source: Text, path: Text, indexed: Bool): [Text]? {
     let keys = [Text]
-    for literal in split_lines(query(doc, path, "keys")?) {
+    for literal in split_lines(query(source, path, "keys", indexed)?) {
         if {
             literal == "\"\"" {
                 keys += [""]
@@ -109,12 +206,40 @@ pub fun json_keys(doc: Text, path: Text): [Text]? {
     return keys
 }
 
+/// Returns the keys of the object at `path` in document order.
+pub fun json_keys(doc: Text, path: Text): [Text]? {
+    return keys_value(doc, path, false)?
+}
+
+/// Like `json_keys`, on an index from `json_index`.
+pub fun json_keys_in(idx: Text, path: Text): [Text]? {
+    return keys_value(idx, path, true)?
+}
+
+fun items_value(source: Text, path: Text, indexed: Bool): [Text]? {
+    return split_lines(query(source, path, "items", indexed)?)
+}
+
 /// Returns each item of the array at `path` as compact JSON.
 pub fun json_items(doc: Text, path: Text): [Text]? {
-    return split_lines(query(doc, path, "items")?)
+    return items_value(doc, path, false)?
+}
+
+/// Like `json_items`, on an index from `json_index`.
+pub fun json_items_in(idx: Text, path: Text): [Text]? {
+    return items_value(idx, path, true)?
+}
+
+fun len_value(source: Text, path: Text, indexed: Bool): Int? {
+    return parse_int(query(source, path, "len", indexed)?)?
 }
 
 /// Returns the length of the array, or the number of keys of the object, at `path`.
 pub fun json_len(doc: Text, path: Text): Int? {
-    return parse_int(query(doc, path, "len")?)?
+    return len_value(doc, path, false)?
+}
+
+/// Like `json_len`, on an index from `json_index`.
+pub fun json_len_in(idx: Text, path: Text): Int? {
+    return len_value(idx, path, true)?
 }
